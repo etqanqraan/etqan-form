@@ -859,7 +859,6 @@
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzZPFGES0XarLGuJZ_-_IgrukmMjBivKi8yU4zc68KcwhAneldYlc_Y8WsZaeZciiFlJA/exec";
   const STORAGE_KEY = "etqan_interactive_draft_v5";
-  const ADMIN_PASS_HASH = "1447";
 
   function isoToFlag(iso2) {
     if (!iso2 || iso2.length !== 2) return "🌍";
@@ -1068,6 +1067,7 @@
   let selectedDial = { flag: "🇪🇬", code: "+20", name: "مصر" };
   let calculatedAge = "";
   let isAdminAuthenticated = false;
+  let sessionAdminPin = "";
   let allRecords = [];
   let currentFilteredRows = [];
 
@@ -1085,7 +1085,7 @@
       exitDashboard();
       return;
     }
-    if (isAdminAuthenticated) {
+    if (isAdminAuthenticated && sessionAdminPin) {
       enterDashboard();
     } else {
       document.getElementById("adminSecretInput").value = "";
@@ -1098,14 +1098,26 @@
     document.getElementById("passModal").classList.add("hidden");
   }
 
-  function verifyAdminSecret() {
+  async function verifyAdminSecret() {
     const val = document.getElementById("adminSecretInput").value.trim();
-    if (val === ADMIN_PASS_HASH) {
-      isAdminAuthenticated = true;
-      closePassModal();
-      enterDashboard();
-    } else {
-      alert("رمز المرور غير صحيح.");
+    if (!val) {
+      alert("أدخل رمز المرور.");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${SCRIPT_URL}?action=auth&pin=${encodeURIComponent(val)}`);
+      const json = await res.json();
+      if (json.status === "ok") {
+        sessionAdminPin = val;
+        isAdminAuthenticated = true;
+        closePassModal();
+        enterDashboard();
+      } else {
+        alert("رمز المرور غير صحيح.");
+      }
+    } catch (_) {
+      alert("تعذر التحقق من الخادم، تأكد من تحديث ونشر Google Apps Script.");
     }
   }
 
@@ -1127,11 +1139,22 @@
   }
 
   async function loadDashboardData() {
+    if (!sessionAdminPin) {
+      exitDashboard();
+      return;
+    }
     document.getElementById("dashLoading").style.display = "block";
     document.getElementById("dashTableWrap").style.display = "none";
     try {
-      const res = await fetch(`${SCRIPT_URL}?action=list`);
+      const res = await fetch(`${SCRIPT_URL}?action=list&pin=${encodeURIComponent(sessionAdminPin)}`);
       const json = await res.json();
+      if (json.status === "unauthorized") {
+        sessionAdminPin = "";
+        isAdminAuthenticated = false;
+        exitDashboard();
+        alert("انتهت الجلسة أو رمز المرور غير صحيح.");
+        return;
+      }
       allRecords = json.status === "success" ? (json.records || []) : [];
     } catch (_) {
       allRecords = [];
@@ -1232,11 +1255,11 @@
 
   async function updateRecordStatus(idx, newStatus) {
     const rec = currentFilteredRows[idx];
-    if (!rec) return;
+    if (!rec || !sessionAdminPin) return;
     rec._status = newStatus;
     renderDashboardTable();
     try {
-      const url = `${SCRIPT_URL}?action=updateStatus&sheet=${encodeURIComponent(rec._sheet)}&row=${encodeURIComponent(rec._row)}&status=${encodeURIComponent(newStatus)}`;
+      const url = `${SCRIPT_URL}?action=updateStatus&pin=${encodeURIComponent(sessionAdminPin)}&sheet=${encodeURIComponent(rec._sheet)}&row=${encodeURIComponent(rec._row)}&status=${encodeURIComponent(newStatus)}`;
       await fetch(url);
     } catch (_) {}
   }
