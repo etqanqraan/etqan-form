@@ -259,7 +259,7 @@
       background: #fcfbf8;
     }
     .option-item:hover { border-color: var(--gold); background: #f7f3e8; }
-    .option-item input { accent-color: var(--primary); width: 18px; height: 18px; cursor: pointer; }
+    .option-item input { accent-color: var(--primary); width: 18px; height: 18px; cursor: pointer; flex-shrink: 0; }
     .option-item a {
       color: var(--primary);
       font-weight: 700;
@@ -269,6 +269,14 @@
       background: #e8f1ec;
       padding: 3px 10px;
       border-radius: 20px;
+    }
+
+    .consent-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #fffdf5;
+      border: 1.5px solid var(--gold);
     }
 
     .scale-wrap { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-top: 10px; }
@@ -315,6 +323,18 @@
       border-radius: 8px;
     }
 
+    .error-banner {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      color: #991b1b;
+      font-weight: 700;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
     .submit-btn {
       width: 100%;
       padding: 15px;
@@ -345,6 +365,18 @@
       border-radius: 50%;
       margin-bottom: 14px;
       border: 3px solid var(--gold);
+    }
+    .request-code-box {
+      display: inline-block;
+      margin: 12px auto 18px;
+      padding: 10px 20px;
+      border-radius: 12px;
+      background: #eef6f1;
+      border: 1.5px solid var(--primary);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 1.05rem;
+      direction: ltr;
     }
 
     .dash-panel {
@@ -630,6 +662,12 @@
           <button type="button" class="dial-btn" id="dialBtnGd" onclick="openCountryPicker('guardianPhone')">🇪🇬 +20</button>
           <input type="tel" id="guardianPhone" name="guardianPhone" placeholder="+201xxxxxxxxx" dir="ltr" style="text-align:right" />
         </div>
+        <div id="guardianConsentBox" class="consent-box hidden">
+          <label class="option-item" style="margin:0; background:#fff;">
+            <input type="checkbox" id="guardianConsent" name="guardianConsent" />
+            <span>أقرّ أنا ولي الأمر بموافقتي على تسجيل الطالب/ة في حلقات مؤسسة إتقان القرآن الكريم والتواصل معي عبر الرقم المذكور.</span>
+          </label>
+        </div>
       </div>
 
       <div class="card">
@@ -778,6 +816,7 @@
           <textarea name="notes" rows="3" placeholder="أي ملاحظات تود إضافتها..."></textarea>
         </div>
 
+        <div id="submitErrorBox" class="error-banner hidden"></div>
         <button type="submit" class="submit-btn" id="submitBtn">إرسال طلب الالتحاق</button>
       </div>
     </form>
@@ -786,6 +825,7 @@
       <img src="logo.jpg" alt="شعار مؤسسة إتقان" onerror="this.style.display='none'" />
       <h2 style="color:var(--primary); margin:0 0 8px;">تم تسجيل طلبك بنجاح!</h2>
       <p style="color:var(--muted); line-height:1.7;">جزاك الله خيراً على تواصلك مع <strong>مؤسسة إتقان لتحفيظ القرآن الكريم</strong>.<br/>تم حفظ بياناتك وسيتواصل معك فريقنا في أقرب وقت.</p>
+      <div class="request-code-box" id="requestCodeDisplay">رقم المتابعة: -</div><br/>
       <button type="button" class="submit-btn" style="max-width:240px" onclick="resetAndReload()">تسجيل طلب آخر</button>
     </div>
   </div>
@@ -904,7 +944,7 @@
   const STORAGE_KEY = "etqan_interactive_draft_v5";
   const DEV_WHATSAPP_NUMBER = "201060816919";
   const DEV_WA_MESSAGE =
-    "السلام عليكم م/ محمد، بصراحة عجبني جدًا تصميم موقع كتالوج Qotb Electric Store وشغله المرتب، وحابب أستفسر عن عمل موقع إلكتروني مشابه لنشاطي.";
+    "السلام عليكم م/ محمد، بصراحة عجبني جدًا تصميم استمارة إتقان القرآن الكريم ولوحة الإدارة المنظمة، وحابب أستفسر عن تنفيذ موقع أو نظام مشابه لنشاطي.";
 
   const devBadgeLink = document.getElementById("devBadgeLink");
   if (devBadgeLink) {
@@ -1131,6 +1171,33 @@
       </label>`;
   }
 
+  function showSubmitError(msg) {
+    const box = document.getElementById("submitErrorBox");
+    box.textContent = msg;
+    box.classList.remove("hidden");
+    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function clearSubmitError() {
+    const box = document.getElementById("submitErrorBox");
+    box.textContent = "";
+    box.classList.add("hidden");
+  }
+
+  async function postJsonToScript(payload) {
+    const res = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch (_) {
+      throw new Error("رد الخادم غير صالح أو يتعذر قراءته");
+    }
+  }
+
   function handleAdminButtonClick() {
     if (!document.getElementById("dashboardView").classList.contains("hidden")) {
       exitDashboard();
@@ -1157,15 +1224,14 @@
     }
 
     try {
-      const res = await fetch(`${SCRIPT_URL}?action=auth&pin=${encodeURIComponent(val)}`);
-      const json = await res.json();
+      const json = await postJsonToScript({ action: "auth", pin: val });
       if (json.status === "ok") {
         sessionAdminPin = val;
         isAdminAuthenticated = true;
         closePassModal();
         enterDashboard();
       } else {
-        alert("رمز المرور غير صحيح.");
+        alert(json.message || "رمز المرور غير صحيح.");
       }
     } catch (_) {
       alert("تعذر التحقق من الخادم، تأكد من تحديث ونشر Google Apps Script.");
@@ -1197,8 +1263,7 @@
     document.getElementById("dashLoading").style.display = "block";
     document.getElementById("dashTableWrap").style.display = "none";
     try {
-      const res = await fetch(`${SCRIPT_URL}?action=list&pin=${encodeURIComponent(sessionAdminPin)}`);
-      const json = await res.json();
+      const json = await postJsonToScript({ action: "list", pin: sessionAdminPin });
       if (json.status === "unauthorized") {
         sessionAdminPin = "";
         isAdminAuthenticated = false;
@@ -1307,12 +1372,27 @@
   async function updateRecordStatus(idx, newStatus) {
     const rec = currentFilteredRows[idx];
     if (!rec || !sessionAdminPin) return;
+    const prevStatus = rec._status;
     rec._status = newStatus;
     renderDashboardTable();
     try {
-      const url = `${SCRIPT_URL}?action=updateStatus&pin=${encodeURIComponent(sessionAdminPin)}&sheet=${encodeURIComponent(rec._sheet)}&row=${encodeURIComponent(rec._row)}&status=${encodeURIComponent(newStatus)}`;
-      await fetch(url);
-    } catch (_) {}
+      const json = await postJsonToScript({
+        action: "updateStatus",
+        pin: sessionAdminPin,
+        sheet: rec._sheet,
+        row: rec._row,
+        status: newStatus
+      });
+      if (json.status !== "success") {
+        rec._status = prevStatus;
+        renderDashboardTable();
+        alert(json.message || "تعذر تحديث حالة الطلب.");
+      }
+    } catch (_) {
+      rec._status = prevStatus;
+      renderDashboardTable();
+      alert("حدث خطأ أثناء تحديث حالة الطلب.");
+    }
   }
 
   function openRecordDetails(idx) {
@@ -1419,12 +1499,20 @@
 
     const guardianInput = document.getElementById("guardianPhone");
     const guardianReq = document.getElementById("guardianReq");
+    const consentBox = document.getElementById("guardianConsentBox");
+    const consentInput = document.getElementById("guardianConsent");
+
     if (age < 15) {
       guardianInput.required = true;
       guardianReq.classList.remove("hidden");
+      consentBox.classList.remove("hidden");
+      consentInput.required = true;
     } else {
       guardianInput.required = false;
       guardianReq.classList.add("hidden");
+      consentBox.classList.add("hidden");
+      consentInput.required = false;
+      consentInput.checked = false;
     }
     refreshPersona();
   }
@@ -1599,6 +1687,7 @@
 
   const formEl = document.getElementById("etqanForm");
   formEl.addEventListener("input", () => {
+    clearSubmitError();
     updateProgress();
     const draft = {};
     Array.from(formEl.elements).forEach(el => {
@@ -1606,8 +1695,12 @@
       if (el.type === "radio") {
         if (el.checked) draft[el.name] = el.value;
       } else if (el.type === "checkbox") {
-        if (!draft[el.name]) draft[el.name] = [];
-        if (el.checked) draft[el.name].push(el.value);
+        if (el.id === "guardianConsent") {
+          draft[el.name] = el.checked;
+        } else {
+          if (!draft[el.name]) draft[el.name] = [];
+          if (el.checked) draft[el.name].push(el.value);
+        }
       } else {
         draft[el.name] = el.value;
       }
@@ -1627,6 +1720,8 @@
           if (target) target.checked = true;
         } else if (els[0].type === "checkbox" && Array.isArray(val)) {
           els.forEach(c => { c.checked = val.includes(c.value); });
+        } else if (els[0].type === "checkbox" && typeof val === "boolean") {
+          els[0].checked = val;
         } else {
           els[0].value = val;
         }
@@ -1652,18 +1747,33 @@
 
   formEl.addEventListener("submit", async function (e) {
     e.preventDefault();
+    clearSubmitError();
+
+    const ageNum = Number(calculatedAge);
+    const guardianPhoneVal = this.guardianPhone.value.trim();
+    const guardianConsentVal = Boolean(this.guardianConsent?.checked);
+    if (!isNaN(ageNum) && calculatedAge !== "" && ageNum < 15) {
+      if (!guardianPhoneVal) {
+        showSubmitError("يرجى إدخال رقم هاتف ولي الأمر لأن العمر أقل من 15 عاماً.");
+        return;
+      }
+      if (!guardianConsentVal) {
+        showSubmitError("يرجى تأكيد موافقة ولي الأمر على التسجيل قبل الإرسال.");
+        return;
+      }
+    }
 
     const days = Array.from(document.querySelectorAll('input[name="days"]:checked')).map(c => c.value);
     const times = Array.from(document.querySelectorAll('input[name="times"]:checked')).map(c => c.value);
     if (days.length === 0 || times.length === 0) {
-      alert("يرجى اختيار يوم واحد ووقت واحد على الأقل.");
+      showSubmitError("يرجى اختيار يوم واحد ووقت واحد على الأقل.");
       return;
     }
 
     const role = document.querySelector('input[name="role"]:checked').value;
     const adminFields = Array.from(document.querySelectorAll('input[name="adminFields"]:checked')).map(c => c.value);
     if (role === "إدارة" && adminFields.length === 0) {
-      alert("يرجى اختيار مجال إداري واحد على الأقل.");
+      showSubmitError("يرجى اختيار مجال إداري واحد على الأقل.");
       return;
     }
 
@@ -1671,7 +1781,7 @@
     const minSalVal = Number(this.minSalary?.value || 0);
     const maxSalVal = Number(this.maxSalary?.value || 0);
     if (workType === "براتب" && maxSalVal > 0 && minSalVal > maxSalVal) {
-      alert("الحد الأدنى للراتب لا يجب أن يكون أكبر من الحد الأقصى.");
+      showSubmitError("الحد الأدنى للراتب لا يجب أن يكون أكبر من الحد الأقصى.");
       return;
     }
 
@@ -1686,7 +1796,7 @@
       if (fileInput && fileInput.files.length > 0) {
         const file = fileInput.files[0];
         if (file.size > 5 * 1024 * 1024) {
-          alert("حجم الملف أكبر من 5 ميجابايت، يرجى اختيار ملف أصغر.");
+          showSubmitError("حجم الملف أكبر من 5 ميجابايت، يرجى اختيار ملف أصغر.");
           btn.disabled = false;
           btn.textContent = "إرسال طلب الالتحاق";
           return;
@@ -1702,7 +1812,8 @@
         email: this.email.value.trim(),
         telegramPhone: this.telegramPhone.value.trim(),
         whatsappPhone: this.whatsappPhone.value.trim(),
-        guardianPhone: this.guardianPhone.value.trim(),
+        guardianPhone: guardianPhoneVal,
+        guardianConsent: guardianConsentVal,
         country: this.country.value.trim(),
         gender: document.querySelector('input[name="gender"]:checked').value,
         telegramUsername: this.telegramUsername.value.trim(),
@@ -1724,19 +1835,21 @@
         notes: this.notes.value.trim()
       };
 
-      await fetch(SCRIPT_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
+      const result = await postJsonToScript(payload);
+      if (!result || result.status !== "success") {
+        showSubmitError(result?.message || "فشل حفظ الطلب في الخادم، تم الإبقاء على مسودتك.");
+        btn.disabled = false;
+        btn.textContent = "إرسال طلب الالتحاق";
+        return;
+      }
 
       localStorage.removeItem(STORAGE_KEY);
+      document.getElementById("requestCodeDisplay").textContent = `رقم المتابعة: ${result.requestId || "تم الحفظ"}`;
       formEl.classList.add("hidden");
       document.getElementById("successBox").classList.remove("hidden");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      alert("حدث خطأ أثناء الإرسال، يرجى المحاولة مرة أخرى.");
+      showSubmitError("تعذر تأكيد حفظ الطلب من الخادم. لم يتم مسح مسودتك، يرجى المحاولة مرة أخرى.");
       btn.disabled = false;
       btn.textContent = "إرسال طلب الالتحاق";
     }
