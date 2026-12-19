@@ -8,7 +8,7 @@
   <meta property="og:title" content="طلب الالتحاق بمؤسسة إتقان القرآن الكريم" />
   <meta property="og:description" content="معاً نحو الإتقان - استمارة تسجيل تفاعلية ولوحة إدارة" />
   <meta property="og:image" content="logo.jpg" />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --primary: #13422B;
@@ -35,7 +35,7 @@
       background-image: radial-gradient(#c5a05929 1px, transparent 1px);
       background-size: 24px 24px;
       color: var(--text);
-      padding: 14px 12px 55px;
+      padding: 14px 12px 72px;
       transition: background-color 0.35s ease;
     }
 
@@ -497,10 +497,45 @@
 
     .footer-sig { text-align: center; margin-top: 28px; font-size: 0.82rem; color: var(--muted); }
 
+    .dev-badge {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      z-index: 60;
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1.5px solid var(--gold);
+      box-shadow: 0 6px 18px rgba(19, 66, 43, 0.14);
+      color: var(--primary);
+      font-family: 'Alexandria', 'Cairo', cursive;
+      font-style: italic;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .dev-badge:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(19, 66, 43, 0.2);
+    }
+
     @media (max-width: 540px) {
+      body { padding-bottom: 78px; }
       .scale-wrap { grid-template-columns: repeat(5, 1fr); }
       .art-showcase { flex-direction: column; text-align: center; }
       .phone-row { flex-direction: column; }
+      .dev-badge {
+        bottom: 10px;
+        left: 10px;
+        padding: 5px 14px;
+        font-size: 0.9rem;
+      }
     }
   </style>
 </head>
@@ -826,7 +861,15 @@
     </div>
   </div>
 
-  <div class="footer-sig">مؤسسة إتقان لتحفيظ القرآن الكريم • Developed by Mohammed Elkotb</div>
+  <div class="footer-sig">مؤسسة إتقان لتحفيظ القرآن الكريم</div>
+  <a
+    id="devBadgeLink"
+    class="dev-badge"
+    href="#"
+    target="_blank"
+    rel="noopener"
+    aria-label="تواصل مع المطور Mohammed Elkotb عبر واتساب"
+  >Mohammed Elkotb</a>
 </div>
 
 <div id="passModal" class="modal-backdrop hidden" onclick="if(event.target===this)closePassModal()">
@@ -859,6 +902,14 @@
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzZPFGES0XarLGuJZ_-_IgrukmMjBivKi8yU4zc68KcwhAneldYlc_Y8WsZaeZciiFlJA/exec";
   const STORAGE_KEY = "etqan_interactive_draft_v5";
+  const DEV_WHATSAPP_NUMBER = "201060816919";
+  const DEV_WA_MESSAGE =
+    "السلام عليكم م/ محمد، بصراحة عجبني جدًا تصميم موقع كتالوج Qotb Electric Store وشغله المرتب، وحابب أستفسر عن عمل موقع إلكتروني مشابه لنشاطي.";
+
+  const devBadgeLink = document.getElementById("devBadgeLink");
+  if (devBadgeLink) {
+    devBadgeLink.href = `https://wa.me/${DEV_WHATSAPP_NUMBER}?text=${encodeURIComponent(DEV_WA_MESSAGE)}`;
+  }
 
   function isoToFlag(iso2) {
     if (!iso2 || iso2.length !== 2) return "🌍";
